@@ -119,7 +119,7 @@ class RankingParser(argparse.ArgumentParser):
         )
         parser.add_argument(
             "--bert_model",
-            default="bert-large-uncased",
+            default="bert-base-uncased",
             type=str,
             help="Bert pre-trained model selected in the list: bert-base-uncased, "
             "bert-large-uncased, bert-base-cased, bert-base-multilingual, bert-base-chinese.",
@@ -162,13 +162,13 @@ class RankingParser(argparse.ArgumentParser):
         )
         parser.add_argument(
             "--dataset",
-            default="mintaka",
+            default="lcquad",
             type=str,
             help="choose between lcquad, mintaka and aida",
         )
         parser.add_argument(
             "--found_model",
-            default="e5",
+            default="biencoder",
             type=str,
             help="choose between biencoder and e5",
         )

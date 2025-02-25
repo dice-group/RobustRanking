@@ -155,7 +155,15 @@ class Biencoder_Collator_Huggingface():
     def collate_entities(self,batch):
         candidates = ["[CLS]" + cand if not cand in self.entity_text_dict
                             else "[CLS]" + self.entity_text_dict[cand] for cand in batch]
+        #candidates.append("")
         batch = self.tokenizer(candidates, max_length=512, padding=True, truncation=True, return_tensors='pt')
+
+        #d=torch.zeros(1,batch.data["input_ids"].size(1),dtype=torch.long)
+        #batch.data["input_ids"] = torch.cat((batch.data["input_ids"],d),0)
+        #batch.data["attention_mask"] = torch.cat((batch.data["attention_mask"],d),0)
+        #batch.data["token_type_ids"] = torch.cat((batch.data["token_type_ids"], d), 0)
+        #e=batch.data["input_ids"][25]
+
         return batch.to(self.device)
 
 

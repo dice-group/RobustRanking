@@ -3,6 +3,7 @@ from optimizers import standard_optimizer
 #from blinkRanker import collator
 from models.BiEncoder import BiEncoderRanker
 from models.BiEncoderHuggingface import BiEncoderRanker as hf_Ranker
+from models.BiEncoderGraph import BiEncoderRanker as BiEncoderGraph
 from models.E5 import E5Ranker
 import random
 from collator import Biencoder_Collator,Biencoder_Collator_Huggingface,E5collator
@@ -66,7 +67,8 @@ class TrainerRankerHuggingface:
         self.evaluate_after = evaluate_after_batch
         #self.candidate_size = candidate_size
         self.device = device
-        self.model = hf_Ranker(params,device=device)
+        #self.model = hf_Ranker(params,device=device)
+        self.model = BiEncoderGraph(params,device=device)
         self.collator = Biencoder_Collator_Huggingface(tokenizer=self.model.tokenizer, args=params,
                                  device=device)
 
@@ -106,7 +108,7 @@ class TrainerRankerHuggingface:
         # label_input = torch.LongTensor(torch.zeros(candidate_input.size(0),dtype=torch.int64)).to(device)
         # context_input, candidate_input, label_input = batch
 
-        loss, logits = self.model(context_input,candidate_input)
+        loss, logits = self.model(context_input,candidate_input,[[1,2,3],[4,5,6],[7,8,9]])
         return logits, loss
 class TrainerE5:
     def __init__(self, params, evaluate_after_batch,  device):
