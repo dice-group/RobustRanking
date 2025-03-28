@@ -57,7 +57,7 @@ class E5Ranker(torch.nn.Module):
 
 
         if self.params['listwise_loss'] == 'yes':
-            return self.forward_pairwise(context_embeddings, candidate_embeddings)
+            return self.forward_pairwise(scores, target)
         if self.params['pairwise_loss'] == 'yes':
             return self.forward_pairwise(context_embeddings, candidate_embeddings, target)
         loss = F.cross_entropy(scores, target, reduction="mean")
@@ -65,34 +65,30 @@ class E5Ranker(torch.nn.Module):
 
         # --- Pairwise Ranking Loss ---
 
-    def forward_pairwise(self, context_embeddings, candidate_embeddings, margin=1.0):
+    def forward_pairwise(self, scores, targets, margin=1.0):
         """
-        context_embeddings: [B, D]
-        candidate_embeddings: [B, D]
+        scores: [B, N] - similarity scores between contexts and all candidates
+        targets: [B] - index of the correct document per context
         """
-        B = context_embeddings.size(0)
+        B, N = scores.shape
 
-        # Compute pairwise dot-product similarity
-        scores = context_embeddings @ candidate_embeddings.T  # [B, B]
+        # Get positive scores: [B, 1]
+        pos_scores = scores.gather(1, targets.unsqueeze(1))  # [B, 1]
+        pos_scores_exp = pos_scores.expand(-1, N)  # [B, N]
 
-        # Get positive scores (diagonal): [B, 1]
-        pos_scores = scores.diag().unsqueeze(1)  # [B, 1]
+        # Create mask to ignore the positive candidate
+        neg_mask = torch.ones_like(scores, dtype=torch.bool)
+        neg_mask.scatter_(1, targets.unsqueeze(1), False)  # [B, N], False at positive positions
 
-        # Expand pos_scores to compare against all negatives
-        pos_scores_exp = pos_scores.expand_as(scores)  # [B, B]
-
-        # Mask out diagonal (positive matches) to get negatives only
-        neg_mask = ~torch.eye(B, dtype=torch.bool, device=scores.device)
-
-        # Get positive and negative scores (flattened)
-        pos_scores_flat = pos_scores_exp[neg_mask]  # [(B * (B - 1))]
+        # Flatten scores for margin ranking loss
+        pos_scores_flat = pos_scores_exp[neg_mask]  # [B * (N - 1)]
         neg_scores_flat = scores[neg_mask]  # same shape
 
-        # Margin ranking target: 1 → pos should be greater than neg
-        target = torch.ones_like(pos_scores_flat)
+        # Targets: 1 → pos should be ranked higher than neg
+        ranking_targets = torch.ones_like(pos_scores_flat)
 
-        # Margin ranking loss
-        loss = F.margin_ranking_loss(pos_scores_flat, neg_scores_flat, target, margin=margin)
+        # Compute margin ranking loss
+        loss = F.margin_ranking_loss(pos_scores_flat, neg_scores_flat, ranking_targets, margin=margin)
 
         return loss, scores
 
