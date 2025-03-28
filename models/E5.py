@@ -69,38 +69,32 @@ class E5Ranker(torch.nn.Module):
 
     def forward_pairwise(self, scores, targets, margin=1.0):
         """
-        scores: [B, N] - similarity scores between contexts and all candidates
-        targets: [B] - index of the correct document per context
+        scores: [B, N] - similarity scores
+        targets: [B]   - index of correct document for each query
         """
         B, N = scores.shape
 
+        # Ensure targets is of correct dtype and shape
+        targets = targets.long()
+        if targets.dim() != 1:
+            targets = targets.squeeze()
 
-        #if targets.dim() != 1:
-        #    targets = targets.squeeze()  # flatten if needed
-
-        #targets = targets.long().squeeze()  # cast to int64
-
-
-        #print(f"scores.shape: {scores.shape}")  # should be [B, N]
-        #print(f"targets.shape: {targets.shape}")  # should be [B] before unsqueeze
-
-        # Get positive scores: [B, 1]
-        #pos_scores = scores.gather(1, targets.unsqueeze(1))  # [B, 1]
-        pos_scores = scores.gather(dim=-1, index=targets.unsqueeze(1))
+        # Get positive scores for each query
+        pos_scores = scores.gather(1, targets.unsqueeze(1))  # [B, 1]
         pos_scores_exp = pos_scores.expand(-1, N)  # [B, N]
 
-        # Create mask to ignore the positive candidate
+        # Create a mask to ignore the positive doc in loss calculation
         neg_mask = torch.ones_like(scores, dtype=torch.bool)
-        neg_mask.scatter_(1, targets.unsqueeze(1), False)  # [B, N], False at positive positions
+        neg_mask.scatter_(1, targets.unsqueeze(1), False)  # False at positive index
 
-        # Flatten scores for margin ranking loss
+        # Flatten the pos and neg scores where negatives exist
         pos_scores_flat = pos_scores_exp[neg_mask]  # [B * (N - 1)]
-        neg_scores_flat = scores[neg_mask]  # same shape
+        neg_scores_flat = scores[neg_mask]  # [B * (N - 1)]
 
-        # Targets: 1 → pos should be ranked higher than neg
+        # Margin ranking target: 1 → pos > neg
         ranking_targets = torch.ones_like(pos_scores_flat)
 
-        # Compute margin ranking loss
+        # Apply margin ranking loss
         loss = F.margin_ranking_loss(pos_scores_flat, neg_scores_flat, ranking_targets, margin=margin)
 
         return loss, scores
