@@ -56,8 +56,8 @@ class E5Ranker(torch.nn.Module):
 
 
 
-        #if self.params['listwise_loss'] == 'yes':
-        #    return self.forward_pairwise(scores, target)
+        if self.params['listwise_loss'] == 'yes':
+            return self.forward_pairwise(scores, target)
         #if self.params['pairwise_loss'] == 'yes':
         #    return self.forward_pairwise(context_embeddings, candidate_embeddings, target)
         print(f"scores.shape: {scores.shape}")  # should be [B, N]
