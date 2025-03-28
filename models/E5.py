@@ -75,8 +75,8 @@ class E5Ranker(torch.nn.Module):
         if targets.dim() != 1:
             targets = targets.squeeze()  # flatten if needed
 
-        targets = targets.long()  # cast to int64
-        targets = targets.long()  # or .to(torch.int64)
+        targets = targets.long().squeeze()  # cast to int64
+
 
         print(f"scores.shape: {scores.shape}")  # should be [B, N]
         print(f"targets.shape: {targets.shape}")  # should be [B] before unsqueeze
