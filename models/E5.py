@@ -74,19 +74,19 @@ class E5Ranker(torch.nn.Module):
         """
         B, N = scores.shape
 
-        print(f"scores.shape: {scores.shape}")  # should be [B, N]
-        print(f"targets.shape: {targets.shape}")  # should be [B] before unsqueeze
-        if targets.dim() != 1:
-            targets = targets.squeeze()  # flatten if needed
 
-        targets = targets.long().squeeze()  # cast to int64
+        #if targets.dim() != 1:
+        #    targets = targets.squeeze()  # flatten if needed
+
+        #targets = targets.long().squeeze()  # cast to int64
 
 
-        print(f"scores.shape: {scores.shape}")  # should be [B, N]
-        print(f"targets.shape: {targets.shape}")  # should be [B] before unsqueeze
+        #print(f"scores.shape: {scores.shape}")  # should be [B, N]
+        #print(f"targets.shape: {targets.shape}")  # should be [B] before unsqueeze
 
         # Get positive scores: [B, 1]
-        pos_scores = scores.gather(1, targets.unsqueeze(1))  # [B, 1]
+        #pos_scores = scores.gather(1, targets.unsqueeze(1))  # [B, 1]
+        pos_scores = scores.gather(dim=-1, index=targets.unsqueeze(1))
         pos_scores_exp = pos_scores.expand(-1, N)  # [B, N]
 
         # Create mask to ignore the positive candidate
