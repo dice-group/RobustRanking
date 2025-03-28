@@ -73,7 +73,7 @@ class E5Ranker(torch.nn.Module):
         targets: [B]   - index of correct document for each query
         """
         B, N = scores.shape
-
+        print("''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''")
         # Ensure targets is of correct dtype and shape
         targets = targets.long()
         if targets.dim() != 1:
