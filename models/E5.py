@@ -72,6 +72,8 @@ class E5Ranker(torch.nn.Module):
         """
         B, N = scores.shape
 
+        targets = targets.long()  # or .to(torch.int64)
+
         # Get positive scores: [B, 1]
         pos_scores = scores.gather(1, targets.unsqueeze(1))  # [B, 1]
         pos_scores_exp = pos_scores.expand(-1, N)  # [B, N]
