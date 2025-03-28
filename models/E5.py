@@ -100,7 +100,7 @@ class E5Ranker(torch.nn.Module):
         # context_embeds: [B, D]
         # candidate_embeds: [B, N, D]
         # labels: [B] (index of correct document)
-        B, N, D = candidate_embeds.shape
+        B = context_embeds.size(0)
         context_expanded = context_embeds.unsqueeze(1)  # [B, 1, D]
         scores = torch.bmm(context_expanded, candidate_embeds.transpose(1, 2)).squeeze(1)  # [B, N]
         if labels is None:
