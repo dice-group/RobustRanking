@@ -17,17 +17,7 @@ def add_gausian_noise(optimizer,device,mu=0.0,sigma=1.0):
                 noise = torch.normal(mu, sigma, size=p.size(), device=device)
                 #noise=noise.view(p.size())
                 p.data.add_(optimizer.defaults["lr"],noise)
-'''
-def remove_noise(optimizer,noise_tensors):
-    for gind in range(len(optimizer.param_groups)):
-        noise_group=noise_tensors[gind]
-        group=optimizer.param_groups[gind]["params"]
-        for pind in range(len(group)):
-            p=group[pind]
-            noise=noise_group[pind]
-            noise.mul_(-1)
-            p.data.add_(noise)
-'''
+
 
 
 def add_anticorrelated_noise_prev_term(optimizer, device, alpha_0=0.1, sigma=1.0):
@@ -76,3 +66,14 @@ def add_anticorrelated_noise_gradient(optimizer, device, beta_0=1, sigma=1.0):
 
 
 
+'''
+def remove_noise(optimizer,noise_tensors):
+    for gind in range(len(optimizer.param_groups)):
+        noise_group=noise_tensors[gind]
+        group=optimizer.param_groups[gind]["params"]
+        for pind in range(len(group)):
+            p=group[pind]
+            noise=noise_group[pind]
+            noise.mul_(-1)
+            p.data.add_(noise)
+'''

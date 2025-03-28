@@ -196,6 +196,24 @@ class RankingParser(argparse.ArgumentParser):
             type=str,
             help="gpu to use",
         )
+        parser.add_argument(
+            "--ce_loss",
+            default='yes',
+            type=str,
+            help="loss function to use cross entropy",
+        )
+        parser.add_argument(
+            "--pairwise_loss",
+            default='no',
+            type=str,
+            help="loss function to use pairwise",
+        )
+        parser.add_argument(
+            "--listwise_loss",
+            default='no',
+            type=str,
+            help="loss function to use listwise",
+        )
 
 
 

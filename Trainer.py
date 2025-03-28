@@ -115,7 +115,7 @@ class TrainerE5:
         self.evaluate_after = evaluate_after_batch
         #self.candidate_size = candidate_size
         self.device = device
-        self.model = E5Ranker(device)
+        self.model = E5Ranker(device, params)
         self.tokenizer = AutoTokenizer.from_pretrained('intfloat/e5-base-v2')
         self.collator = E5collator(tokenizer=self.tokenizer,device=self.device)
 
@@ -160,5 +160,5 @@ class TrainerE5:
         # label_input = torch.LongTensor(torch.zeros(candidate_input.size(0),dtype=torch.int64)).to(device)
         # context_input, candidate_input, label_input = batch
 
-        loss, logits = self.model(documents)
+        loss, logits = self.model(documents, self.params)
         return logits, loss
