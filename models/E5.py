@@ -57,41 +57,43 @@ class E5Ranker(torch.nn.Module):
 
 
         if self.params['listwise_loss'] == 'yes':
-            return self.forward_pairwise(context_embeddings, candidate_embeddings, target)
+            return self.forward_pairwise(scores, target)
         if self.params['pairwise_loss'] == 'yes':
             return self.forward_pairwise(context_embeddings, candidate_embeddings, target)
         loss = F.cross_entropy(scores, target, reduction="mean")
         return loss, scores
 
         # --- Pairwise Ranking Loss ---
-    def forward_pairwise(context_embeds, candidate_embeds, one_hot_targets, margin=1.0):
+    def forward_pairwise(self, scores, target, margin=1.0):
         """
         context_embeds: [B, D]
         candidate_embeds: [B, N, D]
         one_hot_targets: [B, N] - each row is a one-hot indicating the correct document
         """
-        B, N, D = candidate_embeds.shape
 
-        # Compute scores: [B, N]
-        context_expanded = context_embeds.unsqueeze(1)  # [B, 1, D]
-        scores = torch.bmm(context_expanded, candidate_embeds.transpose(1, 2)).squeeze(1)  # [B, N]
+        B, N = scores.size()
+        pos_scores = scores[torch.arange(B), target]  # [B]
 
-        # Get index of positive doc per row
-        pos_indices = one_hot_targets.argmax(dim=1)  # [B]
+        # Expand pos_scores to [B, N] for pairwise comparison
+        pos_scores_expanded = pos_scores.unsqueeze(1).expand(-1, N)
 
-        # Gather positive scores: [B]
-        pos_scores = scores.gather(1, pos_indices.unsqueeze(1)).squeeze(1)
+        # Build margin targets: 1 for negatives, 0 for positives (we'll mask positives)
+        margin_targets = torch.ones_like(scores)
 
-        # Build negative mask: [B, N]
-        neg_mask = 1 - one_hot_targets  # Zero out positives
+        # Mask out the positive indices
+        margin_targets[torch.arange(B), target] = 0  # only keep negatives
 
-        # For each context, get all negative scores: [total_negatives]
-        all_neg_scores = scores[neg_mask.bool()]
-        all_pos_scores = pos_scores.repeat_interleave(neg_mask.sum(dim=1))  # [total_negatives]
-        print("...................her ......................")
-        # Margin ranking loss: pos should be > neg
-        target = torch.ones_like(all_pos_scores)
-        loss = F.margin_ranking_loss(all_pos_scores, all_neg_scores, target, margin=margin)
+        # Apply margin loss only to negatives
+        # pos_scores - neg_scores should be > margin (we want pos > neg)
+
+        diff = pos_scores_expanded - scores  # [B, N]
+        loss_per_pair = F.relu(margin - diff)  # [B, N]
+
+        # Zero out the positive positions
+        loss_per_pair = loss_per_pair * margin_targets
+
+        # Average over the batch
+        loss = loss_per_pair.sum() / margin_targets.sum().clamp(min=1)
 
         return loss, scores
 
