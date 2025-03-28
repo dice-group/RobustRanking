@@ -64,38 +64,37 @@ class E5Ranker(torch.nn.Module):
         return loss, scores
 
         # --- Pairwise Ranking Loss ---
-    def forward_pairwise(self, scores, target, margin=1.0):
-        """
-        context_embeds: [B, D]
-        candidate_embeds: [B, N, D]
-        one_hot_targets: [B, N] - each row is a one-hot indicating the correct document
-        """
+    def forward_pairwise(self, inputs, target, margin=1.0):
+        # Get the max values and where they occur (used to find positive predictions)
+        max_values, _ = inputs.max(dim=1)  # [B]
+        max_values = max_values.unsqueeze(1).repeat(1, inputs.shape[1])  # [B, N]
 
-        B, N = scores.size()
-        pos_scores = scores[torch.arange(B), target]  # [B]
+        # Indicator: 1 where input == max (positive), 0 elsewhere
+        indicator = (inputs == max_values).float().detach()
 
-        # Expand pos_scores to [B, N] for pairwise comparison
-        pos_scores_expanded = pos_scores.unsqueeze(1).expand(-1, N)
+        # Distance between max score and each score
+        neg_dist = max_values.detach() - inputs  # [B, N]
 
-        # Build margin targets: 1 for negatives, 0 for positives (we'll mask positives)
-        margin_targets = torch.ones_like(scores)
+        # Margins
+        pos_dist_margin = F.relu(max_values - margin)
+        neg_dist_margin = F.relu(neg_dist - margin)
 
-        # Mask out the positive indices
-        margin_targets[torch.arange(B), target] = 0  # only keep negatives
+        # Positive and negative contributions
+        pos = indicator * (pos_dist_margin ** 2)
+        neg = (1.0 - indicator) * (neg_dist_margin ** 2)
 
-        # Apply margin loss only to negatives
-        # pos_scores - neg_scores should be > margin (we want pos > neg)
+        # Normalize
+        batch_size, num_classes = inputs.size()
+        num_pos = batch_size * 1.0
+        num_neg = batch_size * (num_classes - 1.0)
 
-        diff = pos_scores_expanded - scores  # [B, N]
-        loss_per_pair = F.relu(margin - diff)  # [B, N]
+        reg = (pos.sum() / num_pos) + (neg.sum() / num_neg)
 
-        # Zero out the positive positions
-        loss_per_pair = loss_per_pair * margin_targets
+        # Optional: Logging
+        print(f"Reg Pos Part: {(pos.sum() / num_pos).item():.4f}")
+        print(f"Reg Neg Part: {(neg.sum() / num_neg).item():.4f}")
 
-        # Average over the batch
-        loss = loss_per_pair.sum() / margin_targets.sum().clamp(min=1)
-
-        return loss, scores
+        return reg
 
     # --- Listwise Ranking Loss ---
     def forward_listwise(self, context_embeds, candidate_embeds, labels=None):
