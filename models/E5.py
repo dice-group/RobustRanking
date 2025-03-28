@@ -72,7 +72,14 @@ class E5Ranker(torch.nn.Module):
         """
         B, N = scores.shape
 
+        if targets.dim() != 1:
+            targets = targets.squeeze()  # flatten if needed
+
+        targets = targets.long()  # cast to int64
         targets = targets.long()  # or .to(torch.int64)
+
+        print(f"scores.shape: {scores.shape}")  # should be [B, N]
+        print(f"targets.shape: {targets.shape}")  # should be [B] before unsqueeze
 
         # Get positive scores: [B, 1]
         pos_scores = scores.gather(1, targets.unsqueeze(1))  # [B, 1]
