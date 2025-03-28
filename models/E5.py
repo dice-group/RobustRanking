@@ -61,7 +61,7 @@ class E5Ranker(torch.nn.Module):
         #if self.params['pairwise_loss'] == 'yes':
         #    return self.forward_pairwise(context_embeddings, candidate_embeddings, target)
         print(f"scores.shape: {scores.shape}")  # should be [B, N]
-        print(f"targets.shape: {targets.shape}")  # should be [B] before unsqueeze
+        print(f"targets.shape: {target.shape}")  # should be [B] before unsqueeze
         loss = F.cross_entropy(scores, target, reduction="mean")
         return loss, scores
 
