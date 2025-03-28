@@ -54,6 +54,8 @@ class E5Ranker(torch.nn.Module):
             target = torch.LongTensor(torch.arange(bs))
             target = target.to(self.device)
 
+
+        print('###########################################', self.params)
         if self.params['listwise_loss'] == 'yes':
             return self.forward_pairwise(context_embeddings, candidate_embeddings, target)
         if self.params['pairwise_loss'] == 'yes':
