@@ -90,9 +90,6 @@ class E5Ranker(torch.nn.Module):
 
         reg = (pos.sum() / num_pos) + (neg.sum() / num_neg)
 
-        # Optional: Logging
-        print(f"Reg Pos Part: {(pos.sum() / num_pos).item():.4f}")
-        print(f"Reg Neg Part: {(neg.sum() / num_neg).item():.4f}")
 
         return reg
 
