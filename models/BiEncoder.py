@@ -240,16 +240,18 @@ class BiEncoderRanker(torch.nn.Module):
         scores = self.score_candidate(context_input, cand_input, True)
         bs = scores.size(0)
         if label_input is None:
+            print("--------------------where?---------------------")
             target = torch.LongTensor(torch.arange(bs))
             target = target.to(self.device)
             if self.params['pairwise_loss'] == 'yes':
                 return self.forward_pairwise(scores, target)
             loss = F.cross_entropy(scores, target, reduction="mean")
         else:
+            print("-################################where?*****************************")
             # loss_fct = nn.BCEWithLogitsLoss(reduction="mean")
             # TODO: add parameters?
             if self.params['pairwise_loss'] == 'yes':
-                return self.forward_pairwise(scores, target)
+                return self.forward_pairwise(scores, label_input)
             loss = F.cross_entropy(scores, label_input, reduction="mean")
         return loss, scores
 
