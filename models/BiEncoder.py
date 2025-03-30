@@ -236,6 +236,7 @@ class BiEncoderRanker(torch.nn.Module):
     # label_input -- negatives provided
     # If label_input is None, train on in-batch negatives
     def forward(self, context_input, cand_input, label_input=None):
+        print("--------------------where?---------------------")
         flag = label_input is None
         scores = self.score_candidate(context_input, cand_input, True)
         bs = scores.size(0)
@@ -286,6 +287,7 @@ class BertEncoder(nn.Module):
             self.additional_linear = None
 
     def forward(self, token_ids, segment_ids, attention_mask):
+        print("--------------------where?---------------------")
         output_bert, output_pooler = self.bert_model(
             token_ids, segment_ids, attention_mask
         )
