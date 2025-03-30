@@ -204,6 +204,7 @@ class BiEncoderRanker(torch.nn.Module):
     # If label_input is None, train on in-batch negatives
     def forward(self, context_input, cand_input, label_input=None):
         #flag = label_input is None
+        print("--------------------where?---------------------")
         flag=True
         scores = self.score_candidate(context_input, cand_input, flag)
         bs = scores.size(0)
