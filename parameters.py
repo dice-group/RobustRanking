@@ -162,7 +162,7 @@ class RankingParser(argparse.ArgumentParser):
         )
         parser.add_argument(
             "--dataset",
-            default="mintaka",
+            default="lcquad",
             type=str,
             help="choose between lcquad, mintaka and aida",
         )
@@ -173,8 +173,14 @@ class RankingParser(argparse.ArgumentParser):
             help="choose between biencoder and e5",
         )
         parser.add_argument(
+            "--base_model",
+            default="bert-base-uncased",
+            type=str,
+            help="choose between biencoder and e5",
+        )
+        parser.add_argument(
             "--noise_approach",
-            default=None,
+            default="anticorrelated_noise_gradient",
             type=str,
             help="choose between approach for noise Options: None, gausian_noise, anticorrelated_noise_prev_term, anticorrelated_noise_gradient",
         )
@@ -261,8 +267,8 @@ class RankingParser(argparse.ArgumentParser):
         parser.add_argument(
             "--type_optimization",
             type=str,
-            #default="all_encoder_layers_e5",
-            default="all_encoder_layers",
+            default="all_encoder_layers_e5",
+            #default="all_encoder_layers",
             help="Which type of layers to optimize in BERT",
         )
         parser.add_argument(

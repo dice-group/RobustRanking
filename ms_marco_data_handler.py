@@ -91,10 +91,11 @@ class Ms_marco_data_handler:
         #random.shuffle(pairs)
         labels=[documents.index(correct_pairs[query])for query in list(correct_pairs.keys())]
         for i in range(num_noise_labels):
-            update_ind = labels[i]
-            while update_ind == labels[i]:
+            ind_to_update=random.randrange(len(all_queries))
+            update_ind = labels[ind_to_update]
+            while update_ind == labels[ind_to_update]:
                 update_ind = random.randrange(len(documents))
-            labels[i] = update_ind
+            labels[ind_to_update] = update_ind
         return all_queries,documents,labels
 '''
 device = torch.device(
