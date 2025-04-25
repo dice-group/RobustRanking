@@ -4,9 +4,10 @@ from torch import Tensor
 from transformers import AutoTokenizer, AutoModel
 
 class E5Ranker(torch.nn.Module):
-    def __init__(self,device=None):
+    def __init__(self,device=None, params=None):
         super(E5Ranker, self).__init__()
         self.model = AutoModel.from_pretrained('intfloat/e5-base-v2')
+        self.params = params
         #self.loss_fn = InfoNCE()
         if device==None:
             self.device = torch.device(
@@ -41,6 +42,7 @@ class E5Ranker(torch.nn.Module):
         return loss,scores
 
     def forward(self,doc_input,context_len=None,target=None):
+
         if context_len is None:
             return self.forward_diag(doc_input)
         output = self.encode(doc_input)
@@ -51,34 +53,63 @@ class E5Ranker(torch.nn.Module):
             bs = scores.size(0)
             target = torch.LongTensor(torch.arange(bs))
             target = target.to(self.device)
+
+
+
+        if self.params['listwise_loss'] == 'yes':
+            return self.forward_pairwise(scores, target)
+        #if self.params['pairwise_loss'] == 'yes':
+        #    return self.forward_pairwise(context_embeddings, candidate_embeddings, target)
+        print(f"scores.shape: {scores.shape}")  # should be [B, N]
+        print(f"targets.shape: {target.shape}")  # should be [B] before unsqueeze
         loss = F.cross_entropy(scores, target, reduction="mean")
         return loss, scores
 
+        # --- Pairwise Ranking Loss ---
 
-# Each input text should start with "query: " or "passage: ".
-# For tasks other than retrieval, you can simply use the "query: " prefix.
-'''
-context_texts = ['query: how much protein should a female eat',
-               'query: summit define',
-               ]
+    def forward_pairwise(self, scores, targets, margin=1.0):
+        """
+        scores: [B, N] - similarity scores
+        targets: [B]   - index of correct document for each query
+        """
+        B, N = scores.shape
+        #print("''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''")
+        # Ensure targets is of correct dtype and shape
+        targets = targets.long()
+        if targets.dim() != 1:
+            targets = targets.squeeze()
 
-document_texts = [
-                "passage: Definition of summit for English Language Learners. : 1  the highest point of a mountain : the top of a mountain. : 2  the highest level. : 3  a meeting or series of meetings between the leaders of two or more governments.",
-               "passage: As a general guideline, the CDC's average requirement of protein for women ages 19 to 70 is 46 grams per day. But, as you can see from this chart, you'll need to increase that if you're expecting or training for a marathon. Check out the chart below to see how much protein you should be eating each day."
-               ]
-tokenizer = AutoTokenizer.from_pretrained('intfloat/e5-base-v2')
-model = E5Ranker()
+        # Get positive scores for each query
+        pos_scores = scores.gather(1, targets.unsqueeze(1))  # [B, 1]
+        pos_scores_exp = pos_scores.expand(-1, N)  # [B, N]
 
-context_texts.extend(document_texts)
-# Tokenize the input texts
+        # Create a mask to ignore the positive doc in loss calculation
+        neg_mask = torch.ones_like(scores, dtype=torch.bool)
+        neg_mask.scatter_(1, targets.unsqueeze(1), False)  # False at positive index
 
-documents = tokenizer(context_texts, max_length=512, padding=True, truncation=True, return_tensors='pt')
+        # Flatten the pos and neg scores where negatives exist
+        pos_scores_flat = pos_scores_exp[neg_mask]  # [B * (N - 1)]
+        neg_scores_flat = scores[neg_mask]  # [B * (N - 1)]
 
-outputs = model(documents)
-'''
+        # Margin ranking target: 1 → pos > neg
+        ranking_targets = torch.ones_like(pos_scores_flat)
 
-# normalize embeddings
-#embeddings = F.normalize(embeddings, p=2, dim=1)
-#r=embeddings[:2] @ embeddings[2:].T
-#scores = (embeddings[:2] @ embeddings[2:].T) * 100
-#print(scores.tolist())
+        # Apply margin ranking loss
+        loss = F.margin_ranking_loss(pos_scores_flat, neg_scores_flat, ranking_targets, margin=margin)
+
+        return loss, scores
+
+    # --- Listwise Ranking Loss ---
+    def forward_listwise(self, context_embeds, candidate_embeds, labels=None):
+        # context_embeds: [B, D]
+        # candidate_embeds: [B, N, D]
+        # labels: [B] (index of correct document)
+        B = context_embeds.size(0)
+        context_expanded = context_embeds.unsqueeze(1)  # [B, 1, D]
+        scores = torch.bmm(context_expanded, candidate_embeds.transpose(1, 2)).squeeze(1)  # [B, N]
+        if labels is None:
+            # default: assume label 0 is positive (can be customized)
+            labels = torch.zeros(B, dtype=torch.long, device=self.device)
+        loss = F.cross_entropy(scores, labels)
+        return loss, scores
+

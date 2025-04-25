@@ -223,4 +223,4 @@ def train(epochs):
 
         #save_model(trainer.model,trainer.tokenizer,  epoch_output_folder_path)
         trainer.model.train()
-train(10)
+train(1)

@@ -199,19 +199,60 @@ class BiEncoderRanker(torch.nn.Module):
             scores = torch.squeeze(scores, dim=2)
             return scores
 
+
+    def forward_pairwise(self, scores, targets, margin=1.0):
+        """
+        scores: [B, N] - similarity scores
+        targets: [B]   - index of correct document for each query
+        """
+        B, N = scores.shape
+        print("''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''")
+        # Ensure targets is of correct dtype and shape
+        targets = targets.long()
+        if targets.dim() != 1:
+            targets = targets.squeeze()
+
+        # Get positive scores for each query
+        pos_scores = scores.gather(1, targets.unsqueeze(1))  # [B, 1]
+        pos_scores_exp = pos_scores.expand(-1, N)  # [B, N]
+
+        # Create a mask to ignore the positive doc in loss calculation
+        neg_mask = torch.ones_like(scores, dtype=torch.bool)
+        neg_mask.scatter_(1, targets.unsqueeze(1), False)  # False at positive index
+
+        # Flatten the pos and neg scores where negatives exist
+        pos_scores_flat = pos_scores_exp[neg_mask]  # [B * (N - 1)]
+        neg_scores_flat = scores[neg_mask]  # [B * (N - 1)]
+
+        # Margin ranking target: 1 → pos > neg
+        ranking_targets = torch.ones_like(pos_scores_flat)
+
+        # Apply margin ranking loss
+        loss = F.margin_ranking_loss(pos_scores_flat, neg_scores_flat, ranking_targets, margin=margin)
+
+        return loss, scores
+
+
     # label_input -- negatives provided
     # If label_input is None, train on in-batch negatives
     def forward(self, context_input, cand_input, label_input=None):
+        print("--------------------where?---------------------")
         flag = label_input is None
         scores = self.score_candidate(context_input, cand_input, True)
         bs = scores.size(0)
         if label_input is None:
+            print("--------------------where?---------------------")
             target = torch.LongTensor(torch.arange(bs))
             target = target.to(self.device)
+            if self.params['pairwise_loss'] == 'yes':
+                return self.forward_pairwise(scores, target)
             loss = F.cross_entropy(scores, target, reduction="mean")
         else:
+            print("-################################where?*****************************")
             # loss_fct = nn.BCEWithLogitsLoss(reduction="mean")
             # TODO: add parameters?
+            if self.params['pairwise_loss'] == 'yes':
+                return self.forward_pairwise(scores, label_input)
             loss = F.cross_entropy(scores, label_input, reduction="mean")
         return loss, scores
 
@@ -246,6 +287,7 @@ class BertEncoder(nn.Module):
             self.additional_linear = None
 
     def forward(self, token_ids, segment_ids, attention_mask):
+        print("--------------------where?---------------------")
         output_bert, output_pooler = self.bert_model(
             token_ids, segment_ids, attention_mask
         )
