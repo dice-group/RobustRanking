@@ -1,3 +1,6 @@
+import sys
+sys.path.append("..")
+
 import gzip
 import pickle
 from indexing import index_data
@@ -13,6 +16,8 @@ from models.BiEncoderHuggingface import BiEncoderRanker
 from models.E5 import E5Ranker
 import pickle
 from transformers import AutoTokenizer
+
+print(sys.path)
 parser = RankingParser(add_model_args=True)
 parser.add_training_args()
 parser.add_eval_args()
@@ -29,14 +34,17 @@ def load_queries(filename_queries,filename_relevant):
         for line in f:
             l = line.split("\t")
             queries[l[0]]={"text":l[1]}
+            if len(queries.keys())>50000:
+                break
     qr=set()
     with gzip.open(filename_relevant, 'rt', encoding='utf8') as f:
         for line in f:
             l = line.split(" ")
-            if not "relevant" in queries[l[0]]:
-                queries[l[0]]["relevant"]=[l[2]]
-            else:
-                queries[l[0]]["relevant"].append(l[2])
+            if l[0] in queries:
+                if not "relevant" in queries[l[0]]:
+                    queries[l[0]]["relevant"]=[l[2]]
+                else:
+                    queries[l[0]]["relevant"].append(l[2])
     return queries
 
 train_queries = load_queries("../data/msmarco/msmarco-doctrain-queries.tsv.gz","../data/msmarco/msmarco-doctrain-qrels.tsv.gz")
@@ -63,8 +71,8 @@ eval_queries=pickle.load(open("../data/msmarco/eval_queries", "rb"))
 #with gzip.open("data/msmarco/msmarco-docs.tsv.gz", 'rt', encoding='utf8') as f:
 query_encodings=[]
 #train
-#questions=["query: "+eval_queries[question]["text"] for question in train_queries.keys()]
-#relevants=[eval_queries[question]["relevant"][0] for question in train_queries.keys()]
+#questions=["query: "+train_queries[question]["text"] for question in train_queries.keys()]
+#relevants=[train_queries[question]["relevant"][0] for question in train_queries.keys()]
 #eval
 questions=["query: "+eval_queries[question]["text"] for question in eval_queries.keys()]
 relevants=[eval_queries[question]["relevant"][0] for question in eval_queries.keys()]
@@ -74,6 +82,7 @@ for batch in range(0, len(eval_queries), batch_size):
     curr_batch.to(device)
     encs = model.encode_context(curr_batch).tolist()
     query_encodings.extend(encs)
+    print(len(query_encodings))
 
 for key in docs:
         #l=line.split("\t")
@@ -114,7 +123,12 @@ index.index_data(vectors)
 index.index_id_to_db_id = doc_indices
 print(index.index.ntotal)
 #faiss.write_index(index.index,"faiss-index-ms_marco")
-found=index.search(query_encodings,10)
+found=[]
+for batch in range(0, len(query_encodings), 5000):
+    found.extend(index.search(query_encodings[batch:batch+5000],100))
+del(index)
+del(encodings)
+del(query_encodings)
 
 cross_encoder_data=[]
 query_keys=list(eval_queries.keys())
@@ -126,14 +140,15 @@ for i in range(len(query_keys)):
     candidates=found[i]
     candidate_dt=[documents[el] for el in found[i]]
     correct=[documents[rel] for rel in doc["relevant"]]
-    correct_repr=[ "passage: title: " + cand[1] + "[SEP] context: " + cand[2] for
-                          cand in correct]
+    #correct_repr=[ "passage: title: " + cand[1] + "[SEP] context: " + cand[2] for
+    #                      cand in correct]
     for corr in correct:
         if corr in candidates:
             candidates.remove(corr)
-    candidates_repr=["passage: title: " + cand[1] + "[SEP] context: " + cand[2] for
-                          cand in candidate_dt]
-    cross_encoder_data.append({"query":doc["text"],"correct":doc["relevant"],"correct_repr":correct_repr,
-                               "candidates":candidates,"candidate_repr":candidates_repr})
+    #candidates_repr=["passage: title: " + cand[1] + "[SEP] context: " + cand[2] for
+    #                      cand in candidate_dt]
+    cross_encoder_data.append({"query":doc["text"],"correct":doc["relevant"],
+                               "candidates":candidates})
 print(len(cross_encoder_data))
-pickle.dump(cross_encoder_data,open("../data/msmarco/test_cross_encoder_data.pkl","wb"))
+pickle.dump(cross_encoder_data, open("../data/cross_encoder_data/msmarco/eval_cross_encoder_data.pkl", "wb"))
+print("finished")

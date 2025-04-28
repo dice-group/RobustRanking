@@ -32,6 +32,11 @@ class Trainer:
         self.tokenizer = AutoTokenizer.from_pretrained(params["base_model"])
         #self.collator = E5collator(tokenizer=self.tokenizer,queries=handler.queries,device=self.device)
         self.model.to(device)
+        self.ms_marco_documents=None
+        if self.params["dataset"]=="msmarco":
+            gold_documents = pickle.load(open("data/msmarco/gold_documents", "rb"))
+            self.ms_marco_documents = pickle.load(open("data/msmarco/eval_documents_100000", "rb"))
+            self.ms_marco_documents.update(gold_documents)
         # self.optimizer,self.scheduler=self.getOptimizerAndSheduler()
 
     '''
@@ -79,9 +84,35 @@ class Trainer:
                 update_ind = random.randrange(num_candidates)
             labels[ind_to_update] = update_ind
         return samples,labels
+    def collate_ms_marco(self, batch,  num_candidates,num_noise_labels):
+        samples=[]
+        labels=[]
+        for doc in batch:
+            if len(doc["correct"])>0:
+                query=doc["query"]
+                correct=random.choice(doc["correct"])
+                candidates=random.sample(doc["candidates"],num_candidates-1)
+                candidates.append(correct)
+                candidates_repr=["passage: title: " + self.ms_marco_documents[cand][1] + "[SEP] context: " + self.ms_marco_documents[cand][2]
+                            for cand in candidates]
+                random.shuffle(candidates_repr)
+                correct_ind=candidates.index(correct)
+                for i in range(0,len(candidates)):
+                    samples.append("query: "+query+"[SEP]candidate: "+candidates_repr[i])
+                labels.append(correct_ind)
+        for i in range(num_noise_labels):
+            ind_to_update=random.randrange(len(batch))
+            update_ind = labels[ind_to_update]
+            while update_ind == labels[ind_to_update]:
+                update_ind = random.randrange(num_candidates)
+            labels[ind_to_update] = update_ind
+        return samples,labels
 
     def make_forward_pass(self, batch):
-        batch,labels=self.collate(batch,num_candidates=15, num_noise_labels=0)
+        if self.params["dataset"] == "msmarco":
+            batch,labels=self.collate_ms_marco(batch,num_candidates=15, num_noise_labels=0)
+        else:
+            batch,labels=self.collate(batch,num_candidates=15, num_noise_labels=0)
         #documents = batch[1]
         batch=self.tokenizer(batch, max_length=512, padding=True, truncation=True, return_tensors='pt')
         batch.to(self.device)
@@ -95,11 +126,25 @@ class Trainer:
         all_rr = []
         for sample in tqdm(eval_data):
             query = "query: "+sample["query"]
-            correct = sample["correct_repr"]
-            candidates = correct.copy()
-            candidates.extend(random.sample(sample["candidate_repr"], num_candidates - len(candidates)))
-            batch=[query+"[SEP]candidate: "+el for el in candidates]
-            batch = self.tokenizer(batch, max_length=512, padding=True, truncation=True, return_tensors='pt')
+            if self.params["dataset"] == "msmarco":
+                correct = sample["correct"]
+                correct=["passage: title: " + self.ms_marco_documents[cand][1] + "[SEP] context: " +
+                                   self.ms_marco_documents[cand][2]
+                                   for cand in correct]
+                #candidates = correct.copy()
+                candidates = random.sample(sample["candidates"], num_candidates - len(correct))
+                candidates = ["passage: title: " + self.ms_marco_documents[cand][1] + "[SEP] context: " +
+                                   self.ms_marco_documents[cand][2]
+                                   for cand in candidates]
+                candidates.extend(correct)
+                batch = [query + "[SEP]candidate: " + el for el in candidates]
+                batch = self.tokenizer(batch, max_length=512, padding=True, truncation=True, return_tensors='pt')
+            else:
+                correct = sample["correct_repr"]
+                candidates = correct.copy()
+                candidates.extend(random.sample(sample["candidate_repr"], num_candidates - len(candidates)))
+                batch=[query+"[SEP]candidate: "+el for el in candidates]
+                batch = self.tokenizer(batch, max_length=512, padding=True, truncation=True, return_tensors='pt')
             batch.to(self.device)
             scores = self.model(batch)[1]
             best=torch.topk(scores,k).indices.tolist()
@@ -141,15 +186,18 @@ def load_training():
         "cuda:" + str(params["gpu_id"]) if torch.cuda.is_available() else "cpu")
     # for lc-quad
     if params["dataset"] == "lcquad":
-        train_data = pickle.load(open("data/train/lcquad_cross_encoder_data.pkl","rb"))
-        test_data = pickle.load(open("data/test/lcquad_cross_encoder_data.pkl","rb"))
+        train_data = pickle.load(open("data/cross_encoder_data/lcquad/lcquad_train_cross_encoder_data.pkl", "rb"))
+        test_data = pickle.load(open("data/cross_encoder_data/lcquad/lcquad_test_cross_encoder_data.pkl", "rb"))
     # for mintaka
     elif params["dataset"] == "mintaka":
-        train_data = pickle.load(open("data/mintaka/crossencoder_train.pkl", "rb"))
-        test_data = pickle.load(open("data/crossencoder_test.pkl", "rb"))
+        train_data = pickle.load(open("data/cross_encoder_data/mintaka/train_cross_encoder_data.pkl", "rb"))
+        test_data = pickle.load(open("data/cross_encoder_data/mintaka/test_cross_encoder_data.pkl", "rb"))
     elif params["dataset"] == "aida":
-        train_data = pickle.load(open("data/aida/crossencoder_train.pkl", "rb"))
-        test_data = pickle.load(open("data/aida/crossencoder_test.pkl", "rb"))
+        train_data = pickle.load(open("data/cross_encoder_data/aida/train_crossencoder.pkl", "rb"))
+        test_data = pickle.load(open("data/cross_encoder_data/aida/test_crossencoder.pkl", "rb"))
+    elif params["dataset"] == "msmarco":
+        train_data = pickle.load(open("data/cross_encoder_data/msmarco/train_cross_encoder_data.pkl", "rb"))
+        test_data = pickle.load(open("data/cross_encoder_data/msmarco/eval_cross_encoder_data.pkl", "rb"))
 
     # for E5
     trainer=Trainer(params,device)
@@ -187,6 +235,7 @@ def train(epochs):
 
     # print(evaluator.evaluate(trainer.model))
     #results, mrr = trainer.evaluate(test_data,30,10)
+    results, mrr = trainer.evaluate(test_data, 30, 10)
     trainer.model.train()
     # results, mrr = evaluator.evaluate_mrr(trainer.model)
     #print(results)

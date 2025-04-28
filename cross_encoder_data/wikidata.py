@@ -9,22 +9,28 @@ import random
 import faiss
 from indexing import DenseFlatIndexer
 import numpy
+from pytorch_transformers.tokenization_bert import BertTokenizer
+from data_processing import Aida_joint_el
 from indexing import generateVectors
 from parameters import RankingParser
 from models.BiEncoderHuggingface import BiEncoderRanker
 from models.E5 import E5Ranker
 import pickle
 from transformers import AutoTokenizer
-device="cuda:0"
+device="cuda:1"
 model=E5Ranker(device=device)
 #model = BiEncoderRanker(params,device=device)
 #tokenizer=model.tokenizer
 tokenizer=AutoTokenizer.from_pretrained('intfloat/e5-base-v2')
-#model.load_state_dict(torch.load("ms_marco_models/e5/gausian/pytorch_model.bin", weights_only=True))
+model.load_state_dict(torch.load("../data/Models/e5_mintaka/pytorch_model.bin", weights_only=True))
 model.to(device)
 
 data=pickle.load(open("../data/entity_descriptions.pkl","rb"))
-entities,documents,doc_to_ent=data_processing.process_lcquad_file("../data/train/lcquad.json")
+#dp=Aida_joint_el()
+#tk = BertTokenizer.from_pretrained("bert-base-uncased", do_lower_case=True)
+#entities, documents, doc_to_ent=dp.read_ds_to_list("../data/aida/wikidata/aida_testa",tk)
+
+entities,documents,doc_to_ent=data_processing.process_minitaka_file("../data/mintaka/mintaka_test.json")
 documents=list(documents)
 queries = ["query: " + text for text in documents]
 doc_to_id={}
@@ -63,7 +69,7 @@ index.index_data(vectors)
 index.index_id_to_db_id = doc_to_id
 print(index.index.ntotal)
 #faiss.write_index(index.index,"faiss-index-ms_marco")
-found=index.search(query_encodings,50)
+found=index.search(query_encodings,100)
 cross_encoder_data=[]
 for i in range(len(documents)):
     doc=documents[i]
@@ -77,4 +83,4 @@ for i in range(len(documents)):
     cross_encoder_data.append({"query":doc,"correct":correct,"correct_repr":correct_repr,
                                "candidates":candidates,"candidate_repr":candidates_repr})
 print(len(cross_encoder_data))
-pickle.dump(cross_encoder_data,open("../data/train/lcquad_cross_encoder_data.pkl","wb"))
+pickle.dump(cross_encoder_data, open("../data/cross_encoder_data/mintaka/test_cross_encoder_data.pkl", "wb"))

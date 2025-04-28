@@ -162,9 +162,9 @@ class RankingParser(argparse.ArgumentParser):
         )
         parser.add_argument(
             "--dataset",
-            default="lcquad",
+            default="msmarco",
             type=str,
-            help="choose between lcquad, mintaka and aida",
+            help="choose between lcquad, mintaka and aida, msmarco (only cross encoder)",
         )
         parser.add_argument(
             "--found_model",
