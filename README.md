@@ -3,8 +3,13 @@
 Run pip install -r requirements.txt
 
 ## Training/ Evaluation
-Run the script generic_training.py
-for further settings see parameters.py
+### Training Bi-Encoder
+Run the script generic_training.py for training based on the AIDA, lcquad and mintaka data
+Run the script training_msmarco.py fro training on MSMARCO
+### Training Cross Encoder
+Run the script train_cross_encoder.py to train a cross-encoder training on MSMARCO
+### Configuration
+for further settings see parameters.py.
 
 The evaluation scores are computed on the fly during training
 
