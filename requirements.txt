@@ -7,7 +7,7 @@ faiss-cpu==1.8.0.post1
 filelock==3.13.1
 fsspec==2024.2.0
 huggingface-hub==0.24.6
-idna==3.7
+idna==3.15
 info-nce-pytorch==0.1.4
 isodate==0.6.1
 Jinja2==3.1.3
